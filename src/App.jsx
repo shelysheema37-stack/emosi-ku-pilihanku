@@ -336,16 +336,55 @@ function App() {
     }
   }
 
-  const handleProfile = async () => {
-    if (!name.trim() || !studentClass.trim()) return alert('Silakan isi nama dan kelas terlebih dahulu.')
-    setAuthLoading(true)
-    const { error } = await supabase.auth.signInAnonymously()
-    setAuthLoading(false)
-    if (error) return alert(`Belum bisa masuk: ${error.message}`)
+ 
+const handleProfile = async () => {
+  if (!name.trim() || !studentClass.trim()) {
+    return alert('Silakan isi nama dan kelas terlebih dahulu.')
+  }
+
+  setAuthLoading(true)
+
+  try {
+    // Periksa apakah siswa sudah memiliki sesi login
+    let { data: { session } } = await supabase.auth.getSession()
+
+    // Jika belum, buat sesi guest login
+    if (!session) {
+      const { data, error } = await supabase.auth.signInAnonymously()
+
+      if (error) throw error
+
+      session = data.session
+    }
+
+    const user = session.user
+
+    // Simpan profil siswa ke database
+    const { error: profileError } = await supabase
+      .from('student_profiles')
+      .upsert({
+        id: user.id,
+        email: null,
+        full_name: name.trim(),
+        class_name: studentClass.trim(),
+        updated_at: new Date().toISOString()
+      }, {
+        onConflict: 'id'
+      })
+
+    if (profileError) throw profileError
+
     setShowHome(true)
     setShowProfile(false)
     setActiveStage(null)
+
+  } catch (error) {
+    alert(`Belum bisa masuk: ${error.message}`)
+  } finally {
+    setAuthLoading(false)
   }
+}
+
 
   const handleTeacherLogin = async (event) => {
     event.preventDefault()
